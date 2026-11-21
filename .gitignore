@@ -33,3 +33,6 @@ xcuserdata
 ipa/
 logs/
 build-*/
+
+## Editor settings (local fork only)
+.vscode/

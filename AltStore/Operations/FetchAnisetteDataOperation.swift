@@ -48,6 +48,10 @@ class FetchAnisetteDataOperation: ResultOperation<ALTAnisetteData>, @unchecked S
 {
     let context: OperationContext
 
+    // The macOS version and build reported to Apple in place of the one the anisette server reports.
+    // Must be recent enough to support trusted-device 2FA.
+    private static let reportedOSVersion = "26.6;25F84"
+
     // Set to Apple's X-Apple-I-MD-DATA to resynchronize the existing anisette data instead of fetching it normally.
     var resynchronizationData: String?
 
@@ -102,9 +106,6 @@ class FetchAnisetteDataOperation: ResultOperation<ALTAnisetteData>, @unchecked S
                 else if let server = self.context.server
                 {
                     anisetteData = try await self.fetchAnisetteData(fromAltServer: server)
-
-                    // AltServer doesn't send its anisette provider's User-Agent, so use AltSign's default.
-                    ALTAppleAPI.shared.authenticationUserAgent = nil
                 }
                 else
                 {
@@ -282,8 +283,11 @@ private extension FetchAnisetteDataOperation
 
         let (machineID, oneTimePassword, routingInfo) = try await self.fetchHeaders(from: serverURL, identity: identity, adiPB: adiPB, sim: sim)
 
-        // GrandSlam rejects sign-ins whose User-Agent doesn't match the client that generated the anisette data.
-        ALTAppleAPI.shared.authenticationUserAgent = response.userAgent
+        // Replace only the OS: the model must still match the client that generated the anisette data,
+        // and GrandSlam accepts "Mac OS X" but not "macOS".
+        let deviceDescription = response.clientInfo.replacingOccurrences(of: "<(?:Mac OS X|macOS);[^>]*>",
+                                                                         with: "<Mac OS X;\(Self.reportedOSVersion)>",
+                                                                         options: .regularExpression)
 
         // 4. Construct & return ALTAnisetteData
         return ALTAnisetteData(
@@ -293,7 +297,7 @@ private extension FetchAnisetteDataOperation
             routingInfo: routingInfo,
             deviceUniqueIdentifier: identity.deviceID,
             deviceSerialNumber: "C02LKHBBFD57",
-            deviceDescription: response.clientInfo,
+            deviceDescription: deviceDescription,
             date: .now,
             locale: .current,
             timeZone: .current

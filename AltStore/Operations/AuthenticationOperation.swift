@@ -86,7 +86,8 @@ class AuthenticationOperation: ResultOperation<(ALTTeam, ALTCertificate, ALTAppl
     let context: AuthenticatedOperationContext
 
     /// How many times one sign-in may replace an anisette identity that Apple refuses.
-    private static let maximumIdentityReplacements = 5
+    /// Apple can refuse several new identities in a row.
+    private static let maximumIdentityReplacements = 10
 
     private var isReusingSession = false
 
@@ -564,11 +565,14 @@ private extension AuthenticationOperation
                     {
                         completionHandler(.success((account, session)))
                     }
-                    else if let error, self.isIdentityRefusal(error), !didRequestVerificationCode, remainingIdentityReplacements > 0, !self.isCancelled
+                    else if let error, self.isIdentityRefusal(error), !didRequestVerificationCode
                     {
-                        Logger.sideload.notice("Apple refused the anisette identity (-29004). Retrying with a new one, \(remainingIdentityReplacements, privacy: .public) replacement(s) left.")
-
+                        // Discard the identity even when out of replacements, so the next sign-in starts with a new one.
                         FetchAnisetteDataOperation.discardCachedIdentity(deviceID: anisetteData.deviceUniqueIdentifier)
+
+                        guard remainingIdentityReplacements > 0, !self.isCancelled else { return completionHandler(.failure(error)) }
+
+                        Logger.sideload.notice("Apple refused the anisette identity (-29004). Retrying with a new one, \(remainingIdentityReplacements, privacy: .public) replacement(s) left.")
                         self.authenticate(appleID: appleID, password: password, remainingIdentityReplacements: remainingIdentityReplacements - 1, completionHandler: completionHandler)
                     }
                     else

@@ -3374,7 +3374,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${BUILT_PRODUCTS_DIR}/LaunchAtLogin_LaunchAtLogin.bundle/Contents/Resources/copy-helper-swiftpm.sh\"\n";
+			shellScript = "# Ad hoc builds have no certificate name, so pass the identity that codesign accepts for them.\nif [ \"${EXPANDED_CODE_SIGN_IDENTITY}\" = \"-\" ]; then\n    export EXPANDED_CODE_SIGN_IDENTITY_NAME=\"-\"\nfi\n\n\"${BUILT_PRODUCTS_DIR}/LaunchAtLogin_LaunchAtLogin.bundle/Contents/Resources/copy-helper-swiftpm.sh\"\n";
 		};
 		FACBF95CCAAAB7121E1D92C8 /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
